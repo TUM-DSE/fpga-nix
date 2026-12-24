@@ -61,6 +61,35 @@ let
     paths = xilinxTools.all ++ hostTools.all;
   };
 
+  # Declared tool-data overlay: a valid root, a root without data, and a
+  # settings file that tries to set XILINX_PATH itself.
+  toolDataOverlayFixture = pkgs.runCommand "xilinx-tool-data-overlay" { } ''
+    mkdir -p "$out/data"
+    echo declared > "$out/data/identity"
+  '';
+  toolDataOverlayMissingData = pkgs.runCommand "xilinx-tool-data-overlay-empty" { } ''
+    mkdir -p "$out"
+  '';
+  overlaySettingsFixture = pkgs.runCommand "xilinx-overlay-settings-fixture" { } ''
+    mkdir -p "$out/2025.1/Vivado"
+    echo 'export XILINX_PATH=/settings/untrusted' > "$out/2025.1/Vivado/.settings64-Vivado.sh"
+  '';
+  plainSettingsFixture = pkgs.runCommand "xilinx-plain-settings-fixture" { } ''
+    mkdir -p "$out/2025.1/Vivado"
+    echo 'export FIXTURE_SETTINGS=2025.1' > "$out/2025.1/Vivado/.settings64-Vivado.sh"
+  '';
+  overlayTools =
+    root: share:
+    fpgaNixLib.mkXilinxTools {
+      inherit pkgs;
+      xilinxShareRoot = share;
+      toolDataOverlay = {
+        version = "2025.1";
+        inherit root;
+      };
+    };
+  overlayWithRoot = (overlayTools toolDataOverlayFixture overlaySettingsFixture).wrapperLib;
+
   # Raw scripts for tests that replace commands such as sudo or sleep through
   # PATH. The packaged tools put their own runtime inputs first in PATH.
   hotResetScript = pkgs.writeText "hot-reset-under-test.sh" (
@@ -132,6 +161,39 @@ in
     bash ${./xilinx-wrappers.sh} ${allTools}/bin ${fakeXilinxShell}
     touch "$out"
   '';
+
+  xilinx-tool-data-overlay =
+    let
+      rejects =
+        root:
+        !(builtins.tryEval (toString (overlayTools root overlaySettingsFixture).wrapperLib)).success;
+    in
+    assert rejects "/tmp/mutable-overlay";
+    assert rejects (builtins.unsafeDiscardStringContext (toString toolDataOverlayFixture));
+    pkgs.runCommand "fpga-nix-xilinx-tool-data-overlay"
+      {
+        nativeBuildInputs = [
+          pkgs.bash
+          pkgs.coreutils
+          pkgs.gawk
+          pkgs.gnugrep
+          pkgs.jq
+        ];
+      }
+      ''
+        bash ${./xilinx-tool-data-overlay.sh} \
+          ${fakeXilinxShell} \
+          ${overlayWithRoot} \
+          ${(fpgaNixLib.mkXilinxTools { inherit pkgs; xilinxShareRoot = plainSettingsFixture; }).wrapperLib} \
+          ${(overlayTools toolDataOverlayMissingData overlaySettingsFixture).wrapperLib} \
+          ${toolDataOverlayFixture}
+        jq -e --arg root ${toolDataOverlayFixture} \
+          '.toolDataOverlay == {version: "2025.1", root: $root}' \
+          ${(overlayTools toolDataOverlayFixture overlaySettingsFixture).toolDataOverlayManifest}
+        jq -e '.toolDataOverlay == null' \
+          ${(fpgaNixLib.mkXilinxTools { inherit pkgs; xilinxShareRoot = plainSettingsFixture; }).toolDataOverlayManifest}
+        touch "$out"
+      '';
 
   hot-reset = pkgs.runCommand "fpga-nix-hot-reset" { } ''
     bash ${./hot-reset.sh} ${hotResetScript}
