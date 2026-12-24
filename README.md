@@ -52,6 +52,19 @@ The wrappers support both `<root>/<version>/Vivado` and
 versions before sourcing the selected version's settings, and never pick a
 version on their own. `FPGA_NIX_XILINX_VERSION` must be set.
 
+### Declared tool-data overlay
+
+`mkXilinxTools` accepts `toolDataOverlay = { version = "2025.1"; root = pkgs.someDerivation; };`
+to apply a vendor data component from an immutable Nix store path. The root must
+have a `data/` directory in the vendor layout and must carry its Nix string
+context. It is exported as `XILINX_PATH` after the selected release's settings,
+so a settings file cannot supersede it. Ambient `XILINX_PATH` and related
+variables are still cleared. The wrappers refuse to run when the selected release
+is not the declared one or the root has no `data/` directory. The instance's
+`toolDataOverlayManifest` is a JSON file that records the declaration for
+provenance. The overlay applies to every wrapper in the instance. Vendor
+compatibility and native component selection remain the consumer's to verify.
+
 `program-fpga` starts its own `hw_server` in a separate session and stops
 only that session afterwards. It refuses to run when another `hw_server`
 already uses the port, and takes a lock so two invocations don't interfere.
