@@ -41,7 +41,7 @@ rec {
   hot-reset = mkTool {
     name = "hot-reset";
     script = ../tools/host/hot-reset.sh;
-    description = "PCIe secondary-bus hot reset of an FPGA's upstream bridge: hot-reset [bdf]";
+    description = "PCIe hot reset of an FPGA's upstream bridge: hot-reset [--rescan METHOD] [bdf]";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.pciutils
