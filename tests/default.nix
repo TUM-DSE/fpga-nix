@@ -166,7 +166,10 @@ in
     let
       rejects =
         root:
-        !(builtins.tryEval (toString (overlayTools root overlaySettingsFixture).wrapperLib)).success;
+        let
+          tools = overlayTools root overlaySettingsFixture;
+        in
+        !(builtins.tryEval (toString tools.wrapperLib)).success;
     in
     assert rejects "/tmp/mutable-overlay";
     assert rejects (builtins.unsafeDiscardStringContext (toString toolDataOverlayFixture));
@@ -184,14 +187,23 @@ in
         bash ${./xilinx-tool-data-overlay.sh} \
           ${fakeXilinxShell} \
           ${overlayWithRoot} \
-          ${(fpgaNixLib.mkXilinxTools { inherit pkgs; xilinxShareRoot = plainSettingsFixture; }).wrapperLib} \
+          ${
+            (fpgaNixLib.mkXilinxTools {
+              inherit pkgs;
+              xilinxShareRoot = plainSettingsFixture;
+            }).wrapperLib
+          } \
           ${(overlayTools toolDataOverlayMissingData overlaySettingsFixture).wrapperLib} \
           ${toolDataOverlayFixture}
         jq -e --arg root ${toolDataOverlayFixture} \
           '.toolDataOverlay == {version: "2025.1", root: $root}' \
           ${(overlayTools toolDataOverlayFixture overlaySettingsFixture).toolDataOverlayManifest}
         jq -e '.toolDataOverlay == null' \
-          ${(fpgaNixLib.mkXilinxTools { inherit pkgs; xilinxShareRoot = plainSettingsFixture; }).toolDataOverlayManifest}
+          ${(fpgaNixLib.mkXilinxTools {
+            inherit pkgs;
+            xilinxShareRoot = plainSettingsFixture;
+          }).toolDataOverlayManifest
+          }
         touch "$out"
       '';
 

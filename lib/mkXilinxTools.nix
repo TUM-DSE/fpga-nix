@@ -21,8 +21,9 @@ let
       null
     else
       let
-        version = toolDataOverlay.version or (throw "mkXilinxTools: toolDataOverlay.version is required");
-        root = toString (toolDataOverlay.root or (throw "mkXilinxTools: toolDataOverlay.root is required"));
+        fail = message: throw "mkXilinxTools: toolDataOverlay.${message}";
+        version = toolDataOverlay.version or (fail "version is required");
+        root = toString (toolDataOverlay.root or (fail "root is required"));
       in
       if builtins.match "[0-9]{4}\\.[0-9]+" version == null then
         throw "mkXilinxTools: toolDataOverlay.version must be a vendor release (YYYY.N)"
@@ -30,7 +31,7 @@ let
         builtins.match "/nix/store/[a-z0-9]{32}-[A-Za-z0-9+._?=-]+" root == null
         || !builtins.hasContext root
       then
-        throw "mkXilinxTools: toolDataOverlay.root must be a context-bearing immutable Nix store path"
+        fail "root must be a context-bearing immutable Nix store path"
       else
         { inherit version root; };
 
@@ -62,11 +63,13 @@ let
       source = builtins.readFile ../tools/xilinx/wrapper-lib.sh;
       replaceOnce =
         old: new: text:
-        assert lib.assertMsg (lib.hasInfix old text) "mkXilinxTools: wrapper-lib.sh no longer matches the tool-data overlay anchors";
+        assert lib.assertMsg (lib.hasInfix old text)
+          "mkXilinxTools: wrapper-lib.sh no longer matches the tool-data overlay anchors";
         builtins.replaceStrings [ old ] [ new ] text;
       preludeEnd = "  printf '%s\\n' \"$out\"\n}\n\nfpga_nix_resolve_xilinx_shell() {";
-      execOld = "  version_prelude=\"$(fpga_nix_xilinx_version_prelude \"$version\")\"\n  exec \"$shell\"";
-      execNew = "  version_prelude=\"$(fpga_nix_xilinx_version_prelude \"$version\")\" || return $?\n  exec \"$shell\"";
+      prelude = "  version_prelude=\"$(fpga_nix_xilinx_version_prelude \"$version\")\"";
+      execOld = "${prelude}\n  exec \"$shell\"";
+      execNew = "${prelude} || return $?\n  exec \"$shell\"";
     in
     if overlay == null then
       source

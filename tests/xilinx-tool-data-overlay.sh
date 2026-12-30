@@ -21,7 +21,8 @@ probe() (
   export FPGA_NIX_XILINX_SHELL="$fake_shell"
   export XILINX_PATH=/ambient/untrusted MYVIVADO=/ambient/legacy RDI_PATCHROOT=/ambient/patch
   # shellcheck disable=SC2016 # Expanded inside the selected shell.
-  fpga_nix_xilinx_exec "$2" 'printf "%s|%s|%s" "${XILINX_PATH:-}" "${MYVIVADO:-}" "${RDI_PATCHROOT:-}"'
+  fpga_nix_xilinx_exec "$2" \
+    'printf "%s|%s|%s" "${XILINX_PATH:-}" "${MYVIVADO:-}" "${RDI_PATCHROOT:-}"'
 )
 
 # The declared root is exported, and a settings file that sets XILINX_PATH
